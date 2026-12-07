@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo CPQ Sandbox</title>
+<meta name="claude:search" content="A sample configure-price-quote web app built as a target for test-automation demos. It has a My Quotes list with search chips, saved searches, group by, column management and export, and a quote page with an action menu, Products and Pricing, Details, Documents and Collaboration tabs, an opportunity panel, an editable line item grid, deal insights, add-products, line detail, email, request-approval and status drawers, plus an approvals search. A UI-version switch changes ids and labels to demonstrate self-healing tests.">
+<style>
+/* VOICE work: an enterprise quoting suite, calm, dense and exact
+   IDEA a suite detail page: dark global bar, white page header with a patterned ribbon, tabs, three-column workspace, right drawers
+   PICTURE the working quote page: plum opportunity panel, line grid, deal insights rail
+   COLOUR white page, near-black bar and primary buttons, plum panel, teal links, soft status badges
+   TYPE system sans stack
+   LAYOUT bar, header, ribbon, tabs, then panel / grid / insights; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161513);--soft:light-dark(#f5f4f2,#211f1d);--soft2:light-dark(#fbfaf9,#1c1a19);--ink:light-dark(#161513,#f1efed);--muted:light-dark(#6b6864,#b0aba6);--line:light-dark(#e4e1dd,#3a3633);--field:light-dark(#a8a29d,#6b6560);--bar:#201e1c;--cta:light-dark(#312d2a,#f1efed);--cta-ink:light-dark(#fff,#161513);--plum:light-dark(#6f5b86,#5a4a6e);--link:light-dark(#00688c,#79b1c6);--good:light-dark(#2f6e37,#7fca7f);--good-t:light-dark(#e3f1e1,#1f3320);--warn:light-dark(#7d5300,#f0b553);--warn-t:light-dark(#f8ecd4,#3a2d14);--bad:light-dark(#b3261e,#ff8a80);--bad-t:light-dark(#fbe8e6,#3d1d1b);--info-t:light-dark(#eceae7,#2c2926)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px}
+</style>
+</head>
+<body>
+<style>
+.gbar{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 max(12px,2vw);background:var(--bar);color:#fff}
+.gbar .brand{font-weight:600;margin-right:12px}
+.gbar .saved{font-size:12px;opacity:.75;margin-right:auto}
+.ib{display:inline-grid;place-items:center;width:36px;height:36px;border:0;background:none;color:inherit;border-radius:6px;cursor:pointer;position:relative}
+.ib:hover{background:rgba(255,255,255,.12)}
+.ib svg{width:18px;height:18px}
+.ib .cnt{position:absolute;top:2px;right:2px;background:#d63b2f;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:0 5px;line-height:15px}
+.av{width:28px;height:28px;border-radius:6px;background:#6f5b86;color:#fff;display:inline-grid;place-items:center;font-size:12px;font-weight:700;border:0;cursor:pointer}
+.umenu{position:absolute;right:8px;top:44px;z-index:30;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:200px}
+.umenu p{margin:4px 10px 8px;font-size:13px;color:var(--muted)}
+.ribbon{height:12px;background:repeating-linear-gradient(120deg,#5b4a70 0 10px,#8c7aa3 10px 14px,#3f3450 14px 22px,#c9a227 22px 25px,#6f5b86 25px 36px,#2c2533 36px 40px)}
+.pg{padding:16px max(12px,2vw) 8px}
+h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--field);background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--cta);border-color:var(--cta);color:var(--cta-ink)}
+.btn.pri:hover{filter:brightness(1.2)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.hb{width:36px;height:36px;padding:0}
+.hb svg{width:17px;height:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;font-weight:600;background:var(--info-t);color:var(--ink);white-space:nowrap;border:0;cursor:default}
+button.badge{cursor:pointer}
+.b-ok{background:var(--good-t);color:var(--good)}.b-warn{background:var(--warn-t);color:var(--warn)}.b-bad{background:var(--bad-t);color:var(--bad)}
+input,select,textarea{width:100%;min-height:36px;padding:6px 10px;border:1px solid var(--field);border-radius:6px;background:var(--bg)}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+a{color:var(--link)}
+.lnk{background:none;border:0;padding:0;color:var(--link);cursor:pointer;text-align:left;font:inherit}
+.lnk:hover{text-decoration:underline}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12.5px;font-weight:600;white-space:nowrap}
+th button{background:none;border:0;font:inherit;font-weight:600;cursor:pointer;padding:0;display:inline-flex;gap:4px;align-items:center}
+th button span{color:var(--muted);font-size:11px}
+tbody tr:hover{background:var(--soft2)}
+.chk{width:16px;height:16px;min-height:0;accent-color:var(--cta)}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);padding:16px 10px}
+.toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:60;background:#312d2a;color:#fff;padding:10px 14px;border-radius:6px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px}
+.toast button{background:none;border:0;color:#fff;cursor:pointer;font-size:16px}
+</style>
+<header class="gbar" id="gbar"><span class="brand">Demo CPQ</span><span class="saved" id="saved-at"></span><span id="gicons" class="row" style="gap:2px"></span></header>
+<style>
+.lhead{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:16px max(12px,2vw) 10px}
+.search{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--field);border-radius:6px;padding:4px 8px;margin:0 max(12px,2vw) 10px;max-width:1040px;background:var(--bg)}
+.search svg{width:15px;height:15px;color:var(--muted)}
+.search input{border:0;flex:1;min-width:160px;min-height:28px;padding:2px 4px}
+.search input:focus{outline:0}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--info-t);border-radius:4px;padding:2px 6px;font-size:12px}
+.chip b{font-weight:600}
+.chip button{background:none;border:0;cursor:pointer;padding:0;font-size:14px;line-height:1}
+.ltool{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:8px max(12px,2vw)}
+.grp{display:flex;align-items:center;gap:6px;padding:10px;background:var(--soft);font-weight:600;border:0;width:100%;cursor:pointer;text-align:left}
+.menu{position:relative;display:inline-block}
+.menu ul{position:absolute;right:0;top:100%;z-index:25;list-style:none;margin:4px 0 0;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);min-width:200px}
+.menu li button{width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.menu li button:hover{background:var(--soft)}
+.menu li button:disabled{opacity:.4;cursor:not-allowed}
+.qh{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;padding:16px max(12px,2vw) 10px}
+.attrs{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--muted);margin:4px 0 10px}
+.attrs b{color:var(--ink);font-weight:600;margin-left:4px}
+.ask{display:flex;gap:8px;align-items:center;border:1px solid var(--field);border-radius:6px;padding:4px 10px;max-width:590px}
+.ask input{border:0;min-height:26px;padding:0}
+.ask input:focus{outline:0}
+.answer{max-width:590px;margin-top:8px;padding:10px 12px;border-left:3px solid var(--plum);background:var(--soft);font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:0 max(12px,2vw);border-bottom:1px solid var(--line)}
+.tabs button{display:inline-flex;gap:6px;align-items:center;background:none;border:0;border-bottom:3px solid transparent;padding:10px 8px;cursor:pointer;font-weight:500}
+.tabs button[aria-selected=true]{border-bottom-color:var(--cta);font-weight:700}
+.tabs svg{width:15px;height:15px}
+.work{display:grid;grid-template-columns:200px minmax(0,1fr) 210px;gap:12px;padding:12px max(12px,2vw) 20px;align-items:start}
+@media(max-width:1000px){.work{grid-template-columns:minmax(0,1fr)}}
+.opp{background:var(--plum);color:#fff;border-radius:8px;padding:12px 14px;min-height:380px}
+.opp h2,.ins h2,.qli h2{font-size:14px;font-weight:700;margin:0;padding-bottom:6px;position:relative}
+.opp h2::after,.ins h2::after,.qli h2::after{content:'';position:absolute;left:0;bottom:0;width:28px;height:3px;background:#c9a227;border-radius:2px}
+.opp dl{margin:12px 0 0}
+.opp dt{font-size:12px;opacity:.8;margin-top:12px}
+.opp dd{margin:0;font-weight:600;min-height:18px}
+.opp .ib:hover{background:rgba(255,255,255,.15)}
+.qli{border:1px solid var(--line);border-radius:8px;padding:12px}
+.strip{display:flex;flex-wrap:wrap;gap:8px 28px;background:var(--soft);border-radius:6px;padding:8px 14px;margin:10px 0;font-size:12px;color:var(--muted)}
+.strip b{display:block;color:var(--ink);font-size:13px;font-weight:600}
+.grid td input,.grid td select{min-height:30px;font-size:14px;padding:3px 6px}
+.grid td input{width:76px;text-align:right}
+.grid td select{width:130px}
+.ins{border:1px solid var(--line);border-radius:8px;padding:12px}
+.ins .m{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ins .m span{font-size:12px;color:var(--muted);display:block}
+.ins .m b{font-variant-numeric:tabular-nums}
+.ins .ib{color:var(--ink);border:1px solid var(--field);width:28px;height:28px}
+.ins .m span.score{display:inline-grid;place-items:center;width:24px;height:24px;margin-top:4px;border-radius:99px;color:#fff;font-weight:700;font-size:12px}
+.grid td:nth-child(2){min-width:170px}
+.grid td input.chk,.chk{width:16px!important;height:16px;min-height:0!important;padding:0}
+.opp>.row{flex-wrap:nowrap}
+.work{grid-template-columns:190px minmax(0,1fr) 200px}
+.spark{display:flex;gap:3px;align-items:flex-end;height:36px;margin-top:6px}
+.spark i{flex:1;background:var(--plum);border-radius:2px 2px 0 0;opacity:.7}
+.spark i.on{opacity:1;background:#c9a227}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 20px}
+.vf span{display:block;font-size:12px;color:var(--muted)}
+.vf b{font-weight:600}
+.docs{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;padding:12px max(12px,2vw) 20px}
+@media(max-width:760px){.docs{grid-template-columns:minmax(0,1fr)}}
+.secnav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:8px 12px;cursor:pointer}
+.secnav button[aria-current=true]{background:var(--soft);border-left-color:var(--cta);font-weight:700}
+.drop{border:1px dashed var(--field);border-radius:8px;padding:18px;text-align:center}
+.drop b{display:block;font-size:15px}
+.comment{border-bottom:1px solid var(--line);padding:10px 0}
+.comment small{color:var(--muted)}
+</style>
+<main id="app"><p class="empty">Loading sandbox…</p></main>
+<style>
+.scrim{position:fixed;inset:0;background:rgba(22,21,19,.45);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);z-index:41;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.22);animation:slide .18s ease-out}
+.drawer.wide{width:min(1150px,100%)}
+.drawer.mid{width:min(760px,100%)}
+@keyframes slide{from{transform:translateX(30px)}}
+.drawer>header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px}
+.drawer>header h2{font-size:18px;margin:0}
+.drawer>.body{padding:6px 18px 18px;overflow:auto;flex:1}
+.drawer>footer{padding:12px 18px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
+.dtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.dtabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.dtabs button[aria-selected=true]{border-bottom-color:var(--cta);font-weight:700}
+.step{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.cfg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;padding:12px max(12px,2vw) 20px}
+@media(max-width:820px){.cfg{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}
+legend{font-weight:700;padding:0 4px}
+.opt{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:6px;font-size:14px;color:var(--ink);margin:0;cursor:pointer}
+.opt:has(input:checked){background:var(--soft);box-shadow:inset 3px 0 0 var(--plum)}
+.opt input{width:auto;min-height:0;accent-color:var(--plum)}
+.opt span{margin-left:auto;color:var(--muted);font-size:12.5px}
+.sum div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+.msg{padding:10px 12px;border-radius:6px;margin:10px 0;font-weight:500}
+.msg.err{background:var(--bad-t);color:var(--bad)}.msg.ok{background:var(--good-t);color:var(--good)}
+.login{max-width:400px;margin:8vh auto;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.login .in{padding:22px}
+.demo{border-top:1px solid var(--line);padding:10px max(12px,2vw);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12.5px;color:var(--muted);background:var(--soft2)}
+.demo select{width:auto;min-height:30px;font-size:13px;padding:2px 6px}
+.demo label{margin:0;font-size:12.5px}
+.demo .btn{min-height:30px;font-size:13px}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px}
+</style>
+<div id="drawer"></div><div id="toast"></div>
+<footer class="demo">
+<strong>Demo controls</strong>
+<label for="ui-ver">UI version</label>
+<select id="ui-ver"><option value="1">v1 (baseline)</option><option value="2">v2 (changed layout)</option></select>
+<button class="btn" id="reset-data" type="button">Reset sample data</button>
+<span>Sample app for test-automation demos. Not affiliated with any CPQ vendor. Logins (password demo): rep_user, mgr_user, fin_user.</span>
+</footer>
+<script>
+{
+const KEY='democpq.v4';
+const USERS={rep_user:{name:'Riya Shah',role:'Sales Rep'},mgr_user:{name:'Omar Malik',role:'Sales Manager'},fin_user:{name:'Sara Khan',role:'Finance Approver'}};
+const ACCOUNTS=['ACME Corp','Blue Harbor Ltd','Kestrel Foods','Sykes Gym'];
+const OPT={proc:{label:'Processor',items:[['std','Standard 16-core',300],['perf','Performance 32-core',650]]},mem:{label:'Memory',items:[['m32','32 GB',200],['m64','64 GB',380]]},sto:{label:'Storage',items:[['s1','1 TB SSD',150],['s4','4 TB NVMe',420]]}};
+const BASE=2000;
+const CATALOG=[
+ {sku:'SRV-BNDL',name:'Server Bundle',type:'Model',desc:'Configurable server: processor, memory, storage',price:2000,family:'Servers'},
+ {sku:'AS25175',name:'1 TB 10k Hard Drive',type:'Part',desc:'1 TB 10k Hard Drive',price:230,family:'Accessories'},
+ {sku:'AS25190',name:'120 GB Solid State Drive',type:'Part',desc:'120 GB Solid State Drive',price:150,family:'Accessories'},
+ {sku:'AS15140',name:'24 inch Monitor',type:'Part',desc:'24 inch widescreen LED monitor',price:180,family:'Peripherals'},
+ {sku:'COACH-A',name:'Cloud Coaching, Advanced',type:'Part',desc:'Online coaching subscription, advanced tier',price:129.95,family:'Services'},
+ {sku:'SVC-INST',name:'Installation Service',type:'Part',desc:'On-site installation, per site',price:650,family:'Services'},
+ {sku:'SVC-TRN',name:'Training Day',type:'Part',desc:'One day, up to 10 attendees',price:800,family:'Services'},
+ {sku:'WAR-1Y',name:'1-Year Standard Warranty',type:'Part',desc:'Parts and labour, 1 year',price:150,family:'Warranty'},
+ {sku:'WAR-3Y',name:'3-Year Extended Warranty',type:'Part',desc:'Parts and labour, 3 years',price:390,family:'Warranty'},
+ {sku:'RCK-42U',name:'Rack Enclosure 42U',type:'Part',desc:'Standard 42U rack',price:900,family:'Accessories'}];
+const FAVS=['SRV-BNDL','SVC-INST','WAR-1Y'];
+const ADJ=['Percent Off','Amount Off','Price Override'];
+const REGIONS={West:12,East:10,Central:14};
+const COLS=[['txn','Transaction ID'],['ver','Version'],['vnum','Version Number'],['cust','Customer Company'],['name','Transaction Name'],['status','Status'],['tcv','Total Contract Value'],['owner','Owner'],['created','Created Date'],['updated','Last Updated'],['acv','Annual Contract Value']];
+const d0=(n)=>{const t=new Date();t.setDate(t.getDate()+n);return t};
+const fmtD=t=>t.toLocaleDateString('en-GB');
+const iso=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+function seed(){
+ const S={ui:'1',user:null,seq:1000,orderSeq:5000,quotes:[],searches:[],defSearch:'',cols:Object.fromEntries(COLS.map(c=>[c[0],true]))};
+ const mk=(acc,name,owner,status,days,lines)=>{const no='CPQ-'+(++S.seq);const q=blank(no,acc,owner);q.name=name;q.status=status;q.created=iso(d0(-days));q.updated=iso(d0(-days+1));lines.forEach(([sku,qty,adj])=>{const c=CATALOG.find(x=>x.sku===sku);q.lines.push({ln:++q.lnSeq,type:c.type,sku,name:c.name,desc:c.desc,family:c.family,unit:c.price,qty,adj,adjType:'Percent Off',cfg:c.type==='Model'?{proc:'std',mem:'m32',sto:'s1'}:null})});if(status==='Ordered'){q.appr='Approved';q.orderNo='SO-'+(++S.orderSeq)}return q};
+ S.quotes.push(mk('Sykes Gym','01/13 DC Refresh','rep_user','Created',40,[['AS25175',4,0],['WAR-1Y',4,0]]));
+ S.quotes.push(mk('Sykes Gym','01/15 CSD Upgrade','rep_user','Ordered',35,[['SRV-BNDL',2,5],['SVC-INST',1,0]]));
+ S.quotes.push(mk('Kestrel Foods','09/23 Branch Kit','rep_user','Draft',20,[['AS15140',12,8]]));
+ S.quotes.push(mk('Blue Harbor Ltd','04/03 Analytics Pod','rep_user','Created',9,[['SRV-BNDL',3,10],['SVC-TRN',1,0]]));
+ return S}
+function blank(no,acc,owner){const t=new Date();return{no,name:'New quote',account:acc,currency:'USD',priceBook:'Standard PB',owner,created:iso(t),updated:iso(t),status:'Created',appr:'None',rev:0,lines:[],lnSeq:0,
+ opp:{opportunity:'OPP-'+no.slice(4),contact:'',orderNo:'',salesMethod:'Direct',customerType:'Enterprise',competitor:'',credit:'A'},
+ det:{start:iso(t),end:iso(d0(365)),expiry:'',terms:'Net 30',ship:'Ground'},region:'West',contract:'Standard Contract',contractFile:'',
+ prop:{cover:'Option 1',name:'',notes:'',letter:''},sow:{rate:'',cost:'',objectives:'',start:iso(t),duration:'',resp:''},docs:[],comments:[],steps:[],hist:[],orderNo:'',log:[]}}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){S=seed()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const v2=()=>S.ui==='2';
+const id=b=>v2()?b+'-r2':b;
+const L=(a,b)=>v2()?b:a;
+const $=b=>document.getElementById(id(b));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=document.getElementById('app'),dr=document.getElementById('drawer'),tst=document.getElementById('toast'),gicons=document.getElementById('gicons'),savedAt=document.getElementById('saved-at');
+const find=n=>S.quotes.find(q=>q.no===n);
+const pick=(g,k)=>OPT[g].items.find(i=>i[0]===k);
+const money=(v,c)=>new Intl.NumberFormat('en-US',{style:'currency',currency:c||'USD'}).format(v||0);
+const r2=v=>Math.round(v*100)/100;
+const showD=s=>s?fmtD(new Date(s+'T00:00:00')):'';
+const cfgText=c=>pick('proc',c.proc)[1]+', '+pick('mem',c.mem)[1]+', '+pick('sto',c.sto)[1];
+const IC={
+ home:'<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ print:'<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',refresh:'<path d="M20 11a8 8 0 1 0-2 5.3M20 5v6h-6"/>',save:'<path d="M5 3h12l4 4v14H3V3z"/><path d="M7 3v6h9V3M7 21v-7h10v7"/>',summary:'<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',chart:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',pencil:'<path d="M4 20l4-1 11-11-3-3L5 16z"/>',doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>',grid:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 10h16M10 4v16"/>',people:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11a3 3 0 1 0 0-6M17 15c2 .5 4 2 4 5"/>',cfg:'<circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/>',cart:'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',chk:'<path d="M5 12l4 4 10-10"/>',dots:'<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>'};
+const svg=(k,extra='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${IC[k]}</svg>`;
+function lp(l){const list=r2(l.unit*l.qty);let net=l.adjType==='Amount Off'?list-l.adj*l.qty:l.adjType==='Price Override'?l.adj*l.qty:list*(1-l.adj/100);net=r2(Math.max(0,net));return{list,net,disc:list?(list-net)/list*100:0}}
+function tot(q){let list=0,net=0;q.lines.forEach(l=>{const p=lp(l);list+=p.list;net+=p.net});net=r2(net);const disc=list?(list-net)/list*100:0;const opt=REGIONS[q.region];
+ const win=Math.min(95,Math.round((38+disc*1.3)*100)/100),score=disc>=25?1:disc>=15?2:disc>=8?3:disc>0?4:5;
+ return{list:r2(list),net,disc:Math.round(disc*100)/100,acv:r2(net/Math.max(1,monthsOf(q))*12),score,win,opt,winOpt:Math.round((38+opt*1.3)*100)/100,tcvOpt:r2(list*(1-opt/100)),comm:r2(net*0.05)}}
+function monthsOf(q){const a=new Date(q.det.start),b=new Date(q.det.end);return Math.max(1,Math.round((b-a)/2629800000))}
+function reasons(q){const t=tot(q),r=[];if(t.disc>15)r.push({reason:'Discount Exceeds 15%',role:'mgr_user',level:1});if(q.contract==='Custom Contract')r.push({reason:'Custom Contract Requires Approval',role:'mgr_user',level:1});if(t.disc>25)r.push({reason:'Discount Exceeds 25%',role:'fin_user',level:2});return r}
+const editable=q=>S.user==='rep_user'&&q.status!=='Ordered'&&q.appr!=='Awaiting';
+const myPending=q=>q.appr==='Awaiting'?q.steps.filter(s=>s.action==='Pending'&&s.role===S.user):[];
+const log=(q,t)=>{q.log.unshift(new Date().toLocaleString()+' · '+USERS[S.user].name+' · '+t);q.updated=iso(new Date())};
+const apprBadge=q=>q.appr==='Awaiting'?`<button class="badge b-warn" data-act="drawer" data-arg="status" id="${id('approval-badge')}">Awaiting Approval (${q.steps.filter(s=>s.action==='Pending').length})</button>`:q.appr==='Approved'?`<button class="badge b-ok" data-act="drawer" data-arg="status" id="${id('approval-badge')}">Approved</button>`:q.appr==='Rejected'?`<button class="badge b-bad" data-act="drawer" data-arg="status" id="${id('approval-badge')}">Rejected</button>`:'';
+let view='list',listMode='quotes',cur=null,drawer=null,dtab='',menu=null,tab='pp',docSec='Proposal',sel=new Set(),pSel=new Set(),pTab='all',pQ='',lineQ='',chips=[],groupBy='None',sortK='created',sortD=-1,collapsed={},cfg=null,ask='',umenu=false,lineLn=null,chartOpen={},toastT=null;
+function toast(m){tst.innerHTML=`<div class="toast" role="status" id="toast-msg"><span>${esc(m)}</span><button data-act="toastX" aria-label="Close">×</button></div>`;clearTimeout(toastT);toastT=setTimeout(()=>tst.innerHTML='',3500)}
+function setSaved(){savedAt.textContent='Saved '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+function go(v,n){view=v;if(n)cur=n;drawer=null;menu=null;umenu=false;render()}
+function icons(){
+ if(!S.user){gicons.innerHTML='';return}
+ const u=USERS[S.user],pend=S.quotes.filter(q=>myPending(q).length).length;
+ gicons.innerHTML=`<button class="ib" title="Home" aria-label="Home" data-act="home" id="${id('nav-home')}">${svg('home')}</button><button class="ib" title="Settings" aria-label="Settings" data-act="settings">${svg('gear')}</button><button class="ib" title="Favorites" aria-label="Favorites" data-act="favs">${svg('star')}</button>
+ <button class="ib" title="Notifications" aria-label="Notifications" data-act="approvals" id="${id('nav-approvals')}">${svg('bell')}${pend?`<span class="cnt" id="${id('approval-count')}">${pend}</span>`:''}</button>
+ <button class="av" aria-label="User menu" data-act="umenu" id="${id('user-menu')}">${u.name.split(' ').map(w=>w[0]).join('')}</button>
+ ${umenu?`<div class="umenu"><p><b style="color:var(--ink)" id="${id('user-name')}">${esc(u.name)}</b><br>${u.role}</p><div class="menu" style="display:block"><ul style="position:static;box-shadow:none;border:0;padding:0;margin:0"><li><button data-act="logout" id="${id('logout')}">${L('Sign Out','Log out')}</button></li></ul></div></div>`:''}`;
+}
+function vLogin(){
+ return `<div class="login"><div class="ribbon"></div><div class="in"><h1>${L('Sign in','Log in to Demo CPQ')}</h1><p class="muted">Use a sample login from the footer.</p>
+ <form id="${id('login-form')}"><div style="margin-bottom:12px"><label for="${id('username')}">${L('Username','User ID')}</label><input id="${id('username')}" autocomplete="username"></div>
+ <div style="margin-bottom:14px"><label for="${id('password')}">Password</label><input id="${id('password')}" type="password" autocomplete="current-password"></div>
+ <div id="login-error"></div><button class="btn pri" id="${id('login-btn')}" type="submit">${L('Sign In','Log in')}</button></form></div></div>`;
+}
+function rowVals(q){const t=tot(q);return{txn:q.no,ver:1,vnum:1+(q.rev?q.rev-1:0),cust:q.account,name:q.name,status:q.status,tcv:t.net,owner:USERS[q.owner].name,created:q.created,updated:q.updated,acv:t.acv}}
+function listRows(){
+ let rows=S.quotes.slice();
+ if(listMode==='approvals')rows=rows.filter(q=>myPending(q).length);
+ chips.forEach(c=>{if(c.f==='record')return;const k=c.v.toLowerCase();rows=rows.filter(q=>c.f==='status'?q.status===c.v:c.f==='created'?q.created>c.v:Object.values(rowVals(q)).join(' ').toLowerCase().includes(k))});
+ rows.sort((a,b)=>{const x=rowVals(a)[sortK],y=rowVals(b)[sortK];return (x>y?1:x<y?-1:0)*sortD});
+ return rows}
+function vList(){
+ const rows=listRows(),cols=COLS.filter(c=>S.cols[c[0]]);
+ const head=`<tr><th style="width:32px"></th><th>Detail</th>${cols.map(([k,t])=>`<th><button data-act="sort" data-arg="${k}" id="${id('sort-'+k)}">${t}<span>${sortK===k?(sortD>0?'▲':'▼'):'↕'}</span></button></th>`).join('')}<th>Actions</th></tr>`;
+ const tr=q=>{const v=rowVals(q);return `<tr><td><input type="checkbox" class="chk" aria-label="Select ${q.no}" data-sel="${q.no}" ${sel.has(q.no)?'checked':''}></td><td><button class="lnk" data-open="${q.no}" aria-label="Open ${q.no}" id="${id('detail-'+q.no)}">${svg('doc','width="18" height="18"')}</button></td>${cols.map(([k])=>`<td class="${k==='tcv'||k==='acv'?'num':''}">${k==='txn'?`<button class="lnk" data-open="${q.no}" id="${id('open-'+q.no)}">${q.no}</button>`:k==='tcv'||k==='acv'?money(v[k],q.currency):k==='created'||k==='updated'?showD(v[k]):esc(v[k])}</td>`).join('')}<td><div class="menu"><button class="btn hb" aria-label="Actions for ${q.no}" data-act="menu" data-arg="row-${q.no}" id="${id('row-actions-'+q.no)}">${svg('dots')}</button>${menu==='row-'+q.no?`<ul><li><button data-open="${q.no}">Open</button></li>${S.user==='rep_user'?`<li><button data-act="copy" data-arg="${q.no}" id="${id('copy-'+q.no)}">Copy</button></li>`:''}<li><button data-act="printList" data-arg="${q.no}">Print</button></li></ul>`:''}</div></td></tr>`};
+ let body='';
+ if(groupBy==='None')body=`<table id="${id('quotes-table')}"><thead>${head}</thead><tbody>${rows.map(tr).join('')||`<tr><td colspan="${cols.length+3}" class="empty">No results.</td></tr>`}</tbody></table>`;
+ else{const key=groupBy==='Status'?'status':groupBy==='Owner'?'owner':'cust';const groups=[...new Set(rows.map(q=>rowVals(q)[key]))];
+  body=groups.map(g=>{const gr=rows.filter(q=>rowVals(q)[key]===g);return `<button class="grp" data-act="collapse" data-arg="${esc(g)}" aria-expanded="${!collapsed[g]}">${collapsed[g]?'▸':'▾'} ${esc(g)} <span class="muted" style="margin-left:auto;font-weight:400">${gr.length} result${gr.length>1?'s':''}</span></button>${collapsed[g]?'':`<table><thead>${head}</thead><tbody>${gr.map(tr).join('')}</tbody></table>`}`}).join('')||'<p class="empty">No results.</p>'}
+ const title=listMode==='approvals'?L('My Approval Search','Approvals pending'):L('My Quotes','Quotes');
+ return `<div class="lhead"><h1>${title}</h1><div class="row"><div class="menu"><button class="btn" data-act="menu" data-arg="list-actions" id="${id('list-actions')}">Actions ▾</button>${menu==='list-actions'?`<ul><li><button data-act="drawer" data-arg="saveSearch" id="${id('act-save')}">Save</button></li><li><button data-act="drawer" data-arg="manageSearches" id="${id('act-manage-searches')}">Manage Saved Searches</button></li><li><button data-act="drawer" data-arg="columns" id="${id('act-columns')}">Manage Columns</button></li><li><button data-act="drawer" data-arg="export" id="${id('act-export')}">Export</button></li></ul>`:''}</div>${S.user==='rep_user'?`<button class="btn pri" data-act="new" id="${id('new-quote')}">${L('Create','New quote')}</button>`:''}</div></div>
+ <div class="search" id="${id('quote-search-box')}">${svg('search')}${chips.map((c,i)=>`<span class="chip"><b>${c.label}</b> ${esc(c.v)}<button data-act="unchip" data-arg="${i}" aria-label="Remove filter">×</button></span>`).join('')}<input id="${id('quote-search')}" placeholder="Search" aria-label="Search quotes"></div>
+ <div class="ribbon"></div>
+ <div class="ltool"><div class="row"><b id="${id('result-count')}">${rows.length}</b> Results <button class="btn" ${sel.size?'':'disabled'} style="min-height:30px">Actions ▾</button></div><div class="row"><label for="${id('group-by')}" style="margin:0;font-size:13px;color:var(--ink)">Group by</label><select id="${id('group-by')}" style="width:180px">${['None','Status','Owner','Customer Company'].map(g=>`<option ${g===groupBy?'selected':''}>${g}</option>`).join('')}</select></div></div>
+ <div class="scroll" style="padding:0 max(12px,2vw) 24px">${body}</div>`;
+}
+function vQuote(){
+ const q=find(cur);if(!q)return vList();
+ const t=tot(q),ed=editable(q);
+ const attrs=[['Account',esc(q.account),'hdr-account'],['Status',q.status,'quote-status'],['Transaction Number',q.no,'quote-number'],['Total Contract Value (Net)',money(t.net,q.currency),'quote-total']];
+ if(v2())attrs.reverse();
+ const menuItems=[['submit','Submit','submit-approval',ed&&q.lines.length&&q.appr!=='Approved'],['returnSales','Return to Sales','return-sales',q.appr==='Approved'&&q.status!=='Ordered'&&S.user==='rep_user'],['updateSales','Update Sales','update-sales',S.user==='rep_user'],['accountDetails','Get Account Details','account-details',true],['summary','Quote Summary','quote-summary-action',true],['cancelApprovals','Cancel Approvals','cancel-approvals',q.appr==='Awaiting'&&S.user==='rep_user'],['order','Create Order','submit-order',q.appr==='Approved'&&q.status!=='Ordered'&&S.user==='rep_user']];
+ const tabs=[['pp','Products & Pricing','grid'],['details','Details','summary'],['docs','Documents','doc'],['collab','Collaboration','people']];
+ let content='';
+ if(tab==='pp')content=vPP(q,t,ed);else if(tab==='details')content=vDetails(q,ed);else if(tab==='docs')content=vDocs(q,ed);else content=vCollab(q);
+ return `<div class="qh"><div style="flex:1;min-width:260px"><div class="row"><h1 id="${id('quote-name')}">${esc(q.name)}</h1>${apprBadge(q)}</div>
+ <div class="attrs">${attrs.map(([k,v,i])=>`<span>${k}<b id="${id(i)}">${v}</b></span>`).join('')}</div>
+ <form class="ask" id="${id('ask-form')}" data-form="ask">${svg('cfg','width="16" height="16"')}<input id="${id('ask-input')}" placeholder="Ask the assistant (simulated)" aria-label="Ask the assistant" value=""></form>
+ ${ask?`<div class="answer" id="${id('ask-answer')}">${esc(ask)}</div>`:''}</div>
+ <div class="row" style="gap:6px">
+ <button class="btn hb" title="Print" aria-label="Print" data-act="drawer" data-arg="print" id="${id('hdr-print')}">${svg('print')}</button>
+ <button class="btn hb" title="Email" aria-label="Email" data-act="drawer" data-arg="email" id="${id('hdr-email')}">${svg('mail')}</button>
+ <button class="btn hb" title="Quote Summary" aria-label="Quote Summary" data-act="summary" id="${id('hdr-summary')}">${svg('summary')}</button>
+ <button class="btn hb" title="Refresh" aria-label="Refresh" data-act="refresh" id="${id('hdr-refresh')}">${svg('refresh')}</button>
+ <button class="btn hb" title="Save" aria-label="Save" data-act="save" id="${id('hdr-save')}" ${ed?'':'disabled'}>${svg('save')}</button>
+ <div class="menu"><button class="btn" data-act="menu" data-arg="quote" id="${id('quote-menu')}">${L('quote','Actions')} ▾</button>${menu==='quote'?`<ul>${menuItems.map(([a,l,i,on])=>`<li><button data-act="${a}" id="${id(i)}" ${on?'':'disabled'}>${l}</button></li>`).join('')}</ul>`:''}</div>
+ </div></div>
+ <div class="ribbon"></div>
+ <nav class="tabs" role="tablist">${tabs.map(([k,l,ic])=>`<button role="tab" aria-selected="${tab===k}" data-act="tab" data-arg="${k}" id="${id('tab-'+k)}">${svg(ic)}${l}</button>`).join('')}</nav>
+ ${content}`;
+}
+function vPP(q,t,ed){
+ const shown=q.lines.filter(l=>!lineQ||(l.name+' '+l.sku).toLowerCase().includes(lineQ.toLowerCase()));
+ const o=q.opp;
+ const rows=shown.map(l=>{const p=lp(l);return `<tr id="${id('line-'+l.ln)}"><td><input type="checkbox" class="chk" aria-label="Select line ${l.ln}" data-lsel="${l.ln}" ${sel.has('L'+l.ln)?'checked':''}></td>
+  <td style="max-width:180px"><button class="lnk" data-act="lineOpen" data-arg="${l.ln}" id="${id('line-link-'+l.ln)}" title="${esc(l.name)}">${esc(l.name)}</button>${l.cfg?`<br><small class="muted">${cfgText(l.cfg)}</small>`:''}</td>
+  <td>${l.type==='Model'&&ed?`<button class="btn hb" title="Reconfigure" aria-label="Reconfigure line ${l.ln}" data-act="reconfig" data-arg="${l.ln}" id="${id('reconfigure-'+l.ln)}" style="width:30px;height:30px">${svg('cfg')}</button>`:''}</td>
+  <td class="num">${ed?`<input type="number" min="1" max="999" aria-label="Quantity line ${l.ln}" id="${id('qty-'+l.ln)}" data-ln="${l.ln}" data-f="qty" value="${l.qty}">`:l.qty}</td>
+  <td class="num">${money(l.unit,q.currency)}</td>
+  <td class="num">${ed?`<input type="number" min="0" step="0.01" aria-label="Adjustment line ${l.ln}" id="${id('disc-'+l.ln)}" data-ln="${l.ln}" data-f="adj" value="${l.adj}">`:l.adj.toFixed(2)}</td>
+  <td>${ed?`<select aria-label="Adjustment type line ${l.ln}" id="${id('adjtype-'+l.ln)}" data-ln="${l.ln}" data-f="adjType">${ADJ.map(a=>`<option ${a===l.adjType?'selected':''}>${a}</option>`).join('')}</select>`:l.adjType}</td>
+  <td class="num">${money(p.list,q.currency)}</td><td class="num" id="${id('net-'+l.ln)}">${money(p.net,q.currency)}</td>
+  <td><div class="menu"><button class="btn hb" aria-label="Actions for line ${l.ln}" data-act="menu" data-arg="line-${l.ln}" id="${id('line-actions-'+l.ln)}" style="width:30px;height:30px">${svg('dots')}</button>${menu==='line-'+l.ln?`<ul><li><button data-act="lineOpen" data-arg="${l.ln}">View Details</button></li>${l.type==='Model'&&ed?`<li><button data-act="reconfig" data-arg="${l.ln}">Reconfigure</button></li>`:''}${ed?`<li><button data-act="dupLine" data-arg="${l.ln}" id="${id('dup-'+l.ln)}">Duplicate</button></li><li><button data-act="delLine" data-arg="${l.ln}" id="${id('delete-'+l.ln)}">Delete</button></li>`:''}</ul>`:''}</div></td></tr>`}).join('');
+ const metric=(k,label,val,chart)=>`<div class="m"><div><span>${label}</span><b id="${id('di-'+k)}">${val}</b>${chartOpen[k]?`<div class="spark" aria-label="${label} trend">${[0.55,0.7,0.62,0.8,0.74,1].map((h,i)=>`<i class="${i===5?'on':''}" style="height:${h*100}%"></i>`).join('')}</div>`:''}</div>${chart?`<button class="ib" title="Show chart" aria-label="${label} chart" data-act="chart" data-arg="${k}">${svg('chart')}</button>`:''}</div>`;
+ const sc=['#b3261e','#c4561d','#b08400','#4f8a3c','#2f6e37'][t.score-1];
+ return `<div class="row" style="padding:12px max(12px,2vw) 0"><button class="btn" data-act="primaryAction" id="${id('primary-action')}" ${ed&&q.lines.length?'':'disabled'}>${L('Submit','Request approval')}</button></div>
+ <div class="work">
+ <aside class="opp" aria-label="Opportunity Details"><div class="row" style="justify-content:space-between"><h2>Opportunity Details</h2>${ed?`<button class="ib" title="Edit" aria-label="Edit opportunity details" data-act="drawer" data-arg="opp" id="${id('edit-opp')}">${svg('pencil')}</button>`:''}</div>
+ <dl>${[['Opportunity',o.opportunity],['Prepared by',USERS[q.owner].name],['Contact Name',o.contact],['Order Number',q.orderNo||o.orderNo],['Sales Method',o.salesMethod],['Customer Type',o.customerType],['Competitor',o.competitor],['Account Credit Rating',o.credit]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></aside>
+ <section class="qli"><h2>Quote Line Items</h2>
+ <div class="row" style="margin-top:10px">${ed?`<button class="btn" data-act="drawer" data-arg="add" id="${id('add-products')}">${L('Add Products','Add items')}</button><button class="btn" data-act="browse" id="${id('browse-products')}">Browse Products</button>`:''}
+ <div class="menu"><button class="btn hb" aria-label="More line actions" data-act="menu" data-arg="lig" id="${id('lig-more')}">${svg('dots')}</button>${menu==='lig'?`<ul><li><button data-act="bulkDel" ${ed&&[...sel].some(s=>s[0]==='L')?'':'disabled'} id="${id('delete-selected')}">Delete Selected</button></li><li><button data-act="clearAdj" ${ed?'':'disabled'}>Reset Adjustments</button></li></ul>`:''}</div>
+ <button class="btn hb" title="Column settings" aria-label="Column settings" data-act="colsToast">${svg('gear')}</button>
+ <span class="search" style="margin:0;flex:1;min-width:200px">${svg('search')}<input id="${id('line-filter')}" placeholder="Search product name, part number or model in this quote" value="${esc(lineQ)}" aria-label="Search lines"></span>
+ <span class="muted" style="font-size:12.5px">Page 1 of 1 (1 - ${shown.length})</span></div>
+ <div class="strip" id="${id('lig-strip')}"><span>Line Count<b id="${id('line-count')}">${q.lines.length}</b></span><span>Selected<b>${[...sel].filter(s=>s[0]==='L').length}</b></span><span>Contract Start<b>${showD(q.det.start)}</b></span><span>Contract End<b>${showD(q.det.end)}</b></span><span>Expiration Date<b id="${id('expiry')}">${showD(q.det.expiry)}</b></span></div>
+ ${q.lines.length?`<div class="scroll"><table class="grid" id="${id('line-items')}"><thead><tr><th></th><th>Product</th><th></th><th class="num">Quantity</th><th class="num">Price (List)</th><th class="num">Adjustment</th><th>Adjustment Type</th><th class="num">List Price (Rollup)</th><th class="num">Net Price (Rollup)</th><th>Actions</th></tr></thead><tbody>${rows}<tr><td></td><td><b>Total</b></td><td></td><td></td><td></td><td></td><td></td><td class="num"><b id="${id('list-total')}">${money(t.list,q.currency)}</b></td><td class="num"><b id="${id('net-total')}">${money(t.net,q.currency)}</b></td><td></td></tr></tbody></table></div>`:`<p class="empty" id="${id('no-lines')}">There are currently no items to display. Click Add Products to get started.</p>`}
+ </section>
+ <aside class="ins" aria-label="Deal Insights"><h2>Deal Insights</h2>
+ <div class="m"><div><span>Price Score</span><span class="score" style="background:${sc}" id="${id('di-score')}">${q.lines.length?t.score:'–'}</span></div></div>
+ ${metric('win','Win Probability %',q.lines.length?t.win.toFixed(2):'',true)}${metric('opt','Optimal Discount %',t.opt.toFixed(2),true)}${metric('winopt','Win Probability At Optimal Discount',q.lines.length?t.winOpt.toFixed(2):'',false)}${metric('tcvopt','TCV At Optimal Discount',q.lines.length?money(t.tcvOpt,q.currency):'',false)}${metric('disc','Total Discount %',t.disc.toFixed(2),true)}
+ <div class="row" style="margin:10px 0"><input id="${id('global-discount')}" type="number" min="0" max="100" step="0.5" placeholder="Global Discount %" aria-label="Global Discount %" style="flex:1;width:auto" ${ed?'':'disabled'}><button class="btn" data-act="globalDisc" id="${id('apply-global')}" ${ed?'':'disabled'}>Apply</button></div>
+ <div class="row"><div style="flex:1"><label for="${id('region')}">Region Filter</label><select id="${id('region')}">${Object.keys(REGIONS).map(r=>`<option ${r===q.region?'selected':''}>${r}</option>`).join('')}</select></div></div>
+ ${metric('comm','Total Estimated Commission',money(t.comm,q.currency),false)}
+ </aside></div>`;
+}
+function vDetails(q,ed){
+ const f=(k,l,v,type='text',opts)=>`<div>${ed?`<label for="${id('det-'+k)}">${l}</label>${opts?`<select id="${id('det-'+k)}" data-det="${k}">${opts.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="${id('det-'+k)}" data-det="${k}" type="${type}" value="${esc(v)}">`}`:`<div class="vf"><span>${l}</span><b>${esc(type==='date'?showD(v):v)}</b></div>`}</div>`;
+ return `<div style="padding:16px max(12px,2vw) 24px;max-width:1100px"><div class="form">
+ ${f('name','Transaction Name',q.name)}${f('account','Customer Company',q.account,'text',ACCOUNTS)}${f('currency','Currency',q.currency,'text',['USD','EUR','GBP'])}${f('priceBook','Price Book',q.priceBook,'text',['Standard PB','Partner PB'])}
+ ${f('start','Contract Start',q.det.start,'date')}${f('end','Contract End',q.det.end,'date')}${f('terms','Payment Terms',q.det.terms,'text',['Net 30','Net 45','Net 60'])}${f('ship','Shipping Method',q.det.ship,'text',['Ground','Express','Freight'])}</div>
+ ${ed?`<div class="row" style="margin-top:16px"><button class="btn pri" data-act="saveDetails" id="${id('save-details')}">Save</button></div>`:''}</div>`;
+}
+function vDocs(q,ed){
+ let body='';
+ if(docSec==='Proposal')body=`<div class="form">${ed?`<div><label for="${id('prop-cover')}">Cover Page Option</label><select id="${id('prop-cover')}" data-prop="cover">${['Option 1','Option 2','None'].map(o=>`<option ${o===q.prop.cover?'selected':''}>${o}</option>`).join('')}</select></div><div><label for="${id('prop-name')}">Proposal Name</label><input id="${id('prop-name')}" data-prop="name" value="${esc(q.prop.name||q.name+' Proposal')}"></div><div><label for="${id('prop-notes')}">Proposal Notes</label><textarea id="${id('prop-notes')}" data-prop="notes" rows="2">${esc(q.prop.notes)}</textarea></div><div><label for="${id('prop-letter')}">Cover Letter</label><textarea id="${id('prop-letter')}" data-prop="letter" rows="2">${esc(q.prop.letter)}</textarea></div>`:`<div class="vf"><span>Cover Page Option</span><b>${q.prop.cover}</b></div><div class="vf"><span>Proposal Name</span><b>${esc(q.prop.name||q.name+' Proposal')}</b></div>`}</div>
+  <h3 style="font-size:14px;margin:20px 0 8px">Generated documents</h3>
+  ${q.docs.length?`<div class="scroll"><table id="${id('documents')}"><thead><tr><th>Document</th><th>Recipients</th><th>Status</th><th>Last Modified</th><th>Actions</th></tr></thead><tbody>${q.docs.map((d,i)=>`<tr><td id="${id(i?'doc-'+i:'proposal-doc')}">${esc(d.name)}</td><td>${esc(d.to||'—')}</td><td><span class="badge ${d.status==='Sent'?'b-ok':''}">${d.status}</span></td><td>${d.at}</td><td class="row"><button class="btn hb" title="Preview" aria-label="Preview ${esc(d.name)}" data-act="preview" data-arg="${i}" id="${id(i?'preview-doc-'+i:'preview-doc')}" style="width:30px;height:30px">${svg('doc')}</button><button class="btn hb" title="Email" aria-label="Email ${esc(d.name)}" data-act="drawer" data-arg="email" style="width:30px;height:30px">${svg('mail')}</button>${ed?`<button class="btn hb" title="Delete" aria-label="Delete ${esc(d.name)}" data-act="delDoc" data-arg="${i}" style="width:30px;height:30px">${svg('x')}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty" style="padding-left:0">No documents yet. Use Generate Proposal.</p>'}`;
+ if(docSec==='Contract')body=`<div class="form"><div><label for="${id('contract-option')}">Contract Option</label><select id="${id('contract-option')}" data-contract="1" ${ed?'':'disabled'}>${['Standard Contract','Custom Contract'].map(o=>`<option ${o===q.contract?'selected':''}>${o}</option>`).join('')}</select>${q.contract==='Custom Contract'?'<p class="muted" style="margin:6px 0 0">A custom contract needs Sales Manager approval on submit.</p>':''}</div>
+  <div><label>Customer Contract</label><label class="drop" for="${id('contract-file')}" style="color:var(--ink);cursor:pointer"><b>Drag and Drop</b><span class="muted">Select a file or drop one here</span>${q.contractFile?`<br><span id="${id('contract-file-name')}">Attached: ${esc(q.contractFile)}</span>`:''}</label><input type="file" id="${id('contract-file')}" data-file="1" style="position:absolute;left:-9999px" ${ed?'':'disabled'}></div></div>`;
+ if(docSec==='Statement of Work'){const s=q.sow,f=(k,l,type='text')=>`<div><label for="${id('sow-'+k)}">${l}</label>${type==='area'?`<textarea id="${id('sow-'+k)}" data-sow="${k}" rows="3" ${ed?'':'disabled'}>${esc(s[k])}</textarea>`:`<input id="${id('sow-'+k)}" data-sow="${k}" type="${type}" value="${esc(s[k])}" ${ed?'':'disabled'}>`}</div>`;
+  body=`<div class="form">${f('rate','Services Rate (USD)','number')}${f('start','Proposed Project Initiation','date')}${f('cost','Project Cost (USD)','number')}${f('duration','Project Duration (hours)','number')}${f('objectives','SOW Objectives','area')}${f('resp','Responsibilities','area')}</div>`}
+ return `<div class="row" style="padding:12px max(12px,2vw) 0"><button class="btn" data-act="drawer" data-arg="gen" id="${id('gen-proposal')}" ${S.user==='rep_user'&&q.lines.length?'':'disabled'}>${L('Generate Proposal','Create proposal')}</button>${ed?`<button class="btn" data-act="saveDocs" id="${id('save-docs')}">Save</button>`:''}</div>
+ <div class="docs"><div>${body}</div><nav class="secnav" aria-label="Document sections">${['Proposal','Contract','Statement of Work'].map(s=>`<button aria-current="${docSec===s}" data-act="docSec" data-arg="${s}" id="${id('docsec-'+s.toLowerCase().replace(/ /g,'-'))}">${s}</button>`).join('')}</nav></div>`;
+}
+function vCollab(q){
+ return `<div style="padding:16px max(12px,2vw) 24px;max-width:820px"><label for="${id('comment-input')}">Add a comment for the deal team</label><textarea id="${id('comment-input')}" rows="3"></textarea><div class="row" style="margin:8px 0 16px"><button class="btn pri" data-act="comment" id="${id('post-comment')}">Post</button></div>
+ <div id="${id('comments')}">${q.comments.map(c=>`<div class="comment"><b>${esc(c.by)}</b> <small>${c.at}</small><div>${esc(c.text)}</div></div>`).join('')||'<p class="empty" style="padding-left:0">No comments yet.</p>'}</div>
+ <h3 style="font-size:14px;margin:20px 0 6px">Activity</h3><ul class="muted" style="font-size:12.5px;padding-left:18px;margin:0" id="${id('history')}">${q.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul></div>`;
+}
+function vConfig(){
+ const q=find(cur),c=cfg,err=c.sto==='s4'&&c.proc==='std'?'4 TB NVMe storage requires the Performance 32-core processor.':!(c.qty>=1&&c.qty<=999)?'Quantity must be between 1 and 999.':'',unit=cfgPrice(c);
+ const grp=g=>`<fieldset><legend>${OPT[g].label}</legend>${OPT[g].items.map(([k,t,p])=>`<label class="opt"><input type="radio" name="${g}" value="${k}" id="${id('opt-'+k)}" ${c[g]===k?'checked':''}>${t}<span>${money(p)}</span></label>`).join('')}</fieldset>`;
+ return `<div class="qh"><div><p class="muted" style="margin:0">${q.no} · ${esc(q.name)}</p><h1>${L('Configure: Server Bundle','Server Bundle configuration')}</h1></div><div class="row"><button class="btn" data-act="cancelConfig" id="${id('cancel-config')}">Cancel</button><button class="btn pri" data-act="saveConfig" id="${id('save-config')}" ${err?'disabled':''}>${c.ln?L('Update','Save changes'):L('Add to Transaction','Add to quote')}</button></div></div><div class="ribbon"></div>
+ <div class="cfg"><div id="${id('configurator')}">${(v2()?['sto','mem','proc']:['proc','mem','sto']).map(grp).join('')}</div>
+ <aside class="ins sum"><h2>Configuration Summary</h2><div><span>Base chassis</span><span class="num">${money(BASE-650)}</span></div><div><span>Options</span><span class="num">${money(unit-(BASE-650))}</span></div><div><span><b>Unit price</b></span><b class="num" id="${id('cfg-unit')}">${money(unit)}</b></div>
+ ${err?`<div class="msg err" id="${id('rule-error')}" role="alert">${err}</div>`:'<div class="msg ok">Configuration is valid.</div>'}
+ <label for="${id('cfg-qty')}">Quantity</label><input id="${id('cfg-qty')}" type="number" min="1" max="999" value="${c.qty}"></aside></div>`;
+}
+const cfgPrice=c=>BASE-650+pick('proc',c.proc)[2]+pick('mem',c.mem)[2]+pick('sto',c.sto)[2];
+function vDrawer(){
+ if(!drawer)return '';const q=find(cur);let title='',body='',foot='',cls='';
+ const close=`<button class="btn" data-act="close" id="${id('drawer-cancel')}">Cancel</button>`;
+ if(drawer==='saveSearch'){title='Save Search';body=`<label for="${id('search-name')}">Name</label><input id="${id('search-name')}" value="Copy of My Quotes"><p class="muted">Saves the current filters and grouping.</p>`;foot=close+`<button class="btn pri" data-act="doSaveSearch" id="${id('save-search')}">Save</button>`}
+ if(drawer==='manageSearches'){title='Manage Saved Searches';body=`<div class="form" style="grid-template-columns:1fr 1fr"><div><label for="${id('user-default')}">User Default Saved Search</label><select id="${id('user-default')}"><option value="">None</option>${S.searches.map(s=>`<option ${s.name===S.defSearch?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div><div><label>Site Default Saved Search</label><select disabled><option>My Quotes</option></select></div></div>
+  <div style="margin-top:14px">${S.searches.map((s,i)=>`<div class="step row" style="justify-content:space-between"><span><b>${esc(s.name)}</b><br><small class="muted">${s.chips.map(c=>c.label+' '+c.v).join(', ')||'No filters'} · Group by ${s.groupBy}</small></span><span class="row"><button class="btn" data-act="applySearch" data-arg="${i}" id="${id('apply-search-'+i)}">Apply</button><button class="btn" data-act="delSearch" data-arg="${i}">Delete</button></span></div>`).join('')||'<p class="muted">No items to display.</p>'}</div>`;foot=close+`<button class="btn pri" data-act="saveDefault">Save</button>`}
+ if(drawer==='columns'){title='Manage Columns';body=COLS.map(([k,t])=>`<label class="opt"><input type="checkbox" class="chk" data-col="${k}" ${S.cols[k]?'checked':''} id="${id('col-'+k)}">${t}</label>`).join('');foot=`<button class="btn pri" data-act="close">Done</button>`}
+ if(drawer==='export'){title='Export';const rows=listRows(),csv=['Transaction ID,Customer Company,Transaction Name,Status,Total Contract Value,Owner,Created Date'].concat(rows.map(r=>{const v=rowVals(r);return [v.txn,v.cust,v.name,v.status,v.tcv,v.owner,v.created].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')})).join('\n');body=`<p class="muted">${rows.length} rows as CSV. Copy and paste into a spreadsheet.</p><pre id="${id('export-csv')}">${esc(csv)}</pre>`;foot=`<button class="btn" data-act="close">Close</button><button class="btn pri" data-act="copyCsv" id="${id('copy-csv')}">Copy</button>`}
+ if(drawer==='add'){cls='wide';title=L('Add Products','Add items');
+  const items=CATALOG.filter(p=>(pTab==='fav'?FAVS.includes(p.sku):true)&&(!pQ||(p.name+' '+p.sku+' '+p.desc).toLowerCase().includes(pQ.toLowerCase())));
+  body=`<div class="search" style="margin:0 0 10px;max-width:none">${svg('search')}<input id="${id('product-search')}" placeholder="Search product name, part number or model" value="${esc(pQ)}" aria-label="Search products"></div>
+  <div class="row" style="justify-content:space-between"><div class="dtabs" role="tablist" style="border:0;margin:0"><button role="tab" aria-selected="${pTab==='all'}" data-act="pTab" data-arg="all" id="${id('tab-all-products')}">All Products <span class="badge">${CATALOG.length}</span></button><button role="tab" aria-selected="${pTab==='fav'}" data-act="pTab" data-arg="fav" id="${id('tab-favorites')}">${svg('heart','width="15" height="15"')}Favorites</button></div><span class="row muted">${svg('cart','width="18" height="18"')}<b id="${id('cart-count')}">${pSel.size}</b> selected</span></div>
+  <div class="scroll"><table id="${id('product-results')}"><thead><tr><th></th><th>Name</th><th>Part Number</th><th>Type</th><th>Description</th><th class="num">Price</th></tr></thead><tbody>${items.map(p=>`<tr><td><input type="checkbox" class="chk" data-psel="${p.sku}" id="${id('pick-'+p.sku)}" aria-label="Select ${esc(p.name)}" ${pSel.has(p.sku)?'checked':''}></td><td>${esc(p.name)}</td><td>${p.sku}</td><td>${p.type}</td><td>${esc(p.desc)}</td><td class="num">${money(p.price)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No products found.</td></tr>'}</tbody></table></div><p class="muted">Models open the configurator after you click Add.</p>`;
+  foot=close+`<button class="btn pri" data-act="addSelected" id="${id('add-selected')}" ${pSel.size?'':'disabled'}>Add</button>`}
+ if(drawer==='line'){cls='wide';const i=q.lines.findIndex(l=>l.ln===lineLn),l=q.lines[i],p=lp(l);title=l.name;
+  const tabs=[['line','Line Details'],['pricing','Pricing Details'],['asset','Asset Details']];
+  body=`<div class="row" style="justify-content:flex-end;margin-top:-4px"><button class="btn hb" aria-label="Previous line" data-act="lineNav" data-arg="-1" ${i>0?'':'disabled'}>${svg('prev')}</button><button class="btn hb" aria-label="Next line" data-act="lineNav" data-arg="1" ${i<q.lines.length-1?'':'disabled'}>${svg('next')}</button></div>
+  <div class="dtabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" aria-selected="${(dtab||'line')===k}" data-act="dtab" data-arg="${k}" id="${id('ltab-'+k)}">${t}</button>`).join('')}</div>`+
+  ((dtab||'line')==='line'?`<h3 style="font-size:14px">Product Details</h3><div class="form">${[['Part Number',l.sku],['Description',l.desc],['Part Description',l.name],['Part ID',l.sku+'-'+l.ln],['Opportunity Win/Loss Status (Line)','IN_PROGRESS'],['Price Period','One-time'],['Family',l.family],['Configuration',l.cfg?cfgText(l.cfg):'—']].map(([k,v])=>`<div class="vf"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>`:
+   (dtab==='pricing'?`<div class="form">${[['Quantity',l.qty],['Price (List)',money(l.unit,q.currency)],['Adjustment',l.adj+' ('+l.adjType+')'],['List Price (Rollup)',money(p.list,q.currency)],['Net Price (Rollup)',money(p.net,q.currency)],['Line Discount %',p.disc.toFixed(2)]].map(([k,v])=>`<div class="vf"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`:`<p class="muted">No assets are linked to this line.</p>`));
+  foot=`<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="close" id="${id('line-save')}">Save</button>`}
+ if(drawer==='email'){title='Send Email';const t=tot(q);body=`<div style="display:grid;gap:10px"><div><label for="${id('email-to')}">To:</label><input id="${id('email-to')}" type="email" value=""></div><div><label for="${id('email-cc')}">Cc:</label><input id="${id('email-cc')}"></div><div><label for="${id('email-bcc')}">Bcc:</label><input id="${id('email-bcc')}"></div><div><label for="${id('email-subject')}">Subject</label><input id="${id('email-subject')}" value="Quote: ${q.no}"></div><div><label for="${id('email-body')}">Message Content</label><textarea id="${id('email-body')}" rows="5">Dear customer, here is the proposal you requested for ${money(t.net,q.currency)}. Please contact me if you have any questions. Thank you, ${USERS[S.user].name}</textarea></div><div><label for="${id('email-from')}">From:</label><input id="${id('email-from')}" value="${USERS[S.user].name}"></div><div class="vf"><span>Print Views</span><b>Proposal PDF (Printer Friendly/History)</b></div></div>`;foot=close+`<button class="btn pri" data-act="sendEmail" id="${id('email-send')}">Send</button>`}
+ if(drawer==='request'){title='Request Approval';const rs=reasons(q);body=`<p>Approval is needed for the following reasons:</p><ul id="${id('approval-reasons')}">${rs.map(r=>`<li>${r.reason}</li>`).join('')}</ul><label for="${id('approval-comment')}">Comment</label><textarea id="${id('approval-comment')}" rows="5"></textarea>`;foot=close+`<button class="btn pri" data-act="doSubmit" id="${id('request-submit')}">Submit</button>`}
+ if(drawer==='status'){title='Status';const mine=myPending(q),tabs=[['needed','Actions Needed'],['history','Approval History']];const dt=dtab||(mine.length?'needed':'history');
+  body=`<div class="dtabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" aria-selected="${dt===k}" data-act="dtab" data-arg="${k}" id="${id('stab-'+k)}">${t}</button>`).join('')}</div>`+(dt==='needed'?
+  (q.appr==='Awaiting'?`<p><b>Submit</b> · Revision: ${q.rev}</p><button class="lnk" data-act="tab" data-arg="pp">View Context</button>${q.steps.filter(s=>s.action==='Pending').map((s,i)=>`<div class="step row" style="justify-content:space-between;margin-top:10px"><span><b>${s.reason}</b><br><small class="muted">Approvers (1): ${USERS[s.role].name}, ${USERS[s.role].role}</small></span>${s.role===S.user?`<span class="row"><button class="btn hb" title="Approve" aria-label="Approve ${s.reason}" data-act="stepPick" data-arg="${q.steps.indexOf(s)}:Approve" id="${id(i?'approve-step-'+i:'approve-step')}">${svg('chk')}</button><button class="btn hb" title="Reject" aria-label="Reject ${s.reason}" data-act="stepPick" data-arg="${q.steps.indexOf(s)}:Reject" id="${id(i?'reject-step-'+i:'reject-step')}">${svg('x')}</button></span>`:'<span class="badge">Waiting on approver</span>'}</div>`).join('')}
+  ${q.pick?`<div style="margin-top:12px"><label for="${id('step-comment')}">${q.pick.split(':')[1]} comment</label><textarea id="${id('step-comment')}" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="btn pri" data-act="stepDo" id="${id('step-confirm')}">${q.pick.split(':')[1]}</button><button class="btn" data-act="stepCancel">Cancel</button></div></div>`:''}`:'<p class="muted">No actions needed.</p>'):
+  (q.hist.length?q.hist.slice().reverse().map(h=>`<div class="step row" style="justify-content:space-between"><span><b>${h.label}</b><br><small class="muted">Revision ${h.rev} · ${h.at} · ${esc(h.by)}</small>${h.comment?`<br><small>${esc(h.comment)}</small>`:''}</span><span class="badge ${h.badge==='Approved'||h.badge==='Completed'?'b-ok':h.badge==='Rejected'?'b-bad':h.badge==='Awaiting Approval'?'b-warn':''}">${h.badge}</span></div>`).join(''):'<p class="muted">No approval history.</p>'));
+  foot=`<button class="btn" data-act="close" id="${id('status-close')}">Close</button>`}
+ if(drawer==='opp'){title='Edit Opportunity Details';const o=q.opp,f=(k,l)=>`<div><label for="${id('opp-'+k)}">${l}</label><input id="${id('opp-'+k)}" data-opp="${k}" value="${esc(o[k])}"></div>`;body=`<div style="display:grid;gap:10px">${f('opportunity','Opportunity')}${f('contact','Contact Name')}${f('orderNo','Order Number')}<div><label for="${id('opp-salesMethod')}">Sales Method</label><select id="${id('opp-salesMethod')}" data-opp="salesMethod">${['Direct','Partner','Online'].map(x=>`<option ${x===o.salesMethod?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="${id('opp-customerType')}">Customer Type</label><select id="${id('opp-customerType')}" data-opp="customerType">${['Enterprise','Mid-market','Small business'].map(x=>`<option ${x===o.customerType?'selected':''}>${x}</option>`).join('')}</select></div>${f('competitor','Competitor')}<div><label for="${id('opp-credit')}">Account Credit Rating</label><select id="${id('opp-credit')}" data-opp="credit">${['A','B','C'].map(x=>`<option ${x===o.credit?'selected':''}>${x}</option>`).join('')}</select></div></div>`;foot=close+`<button class="btn pri" data-act="saveOpp" id="${id('save-opp')}">Save</button>`}
+ if(drawer==='gen'){title='Generate Proposal';body=`<div style="display:grid;gap:10px"><div><label for="${id('doc-template')}">Template</label><select id="${id('doc-template')}"><option>Proposal</option><option>Contract</option><option>Statement of Work</option></select></div><div><label for="${id('doc-language')}">Language</label><select id="${id('doc-language')}"><option>English</option><option>Spanish</option><option>French</option></select></div><div><label for="${id('doc-format')}">Format</label><select id="${id('doc-format')}"><option value="pdf">PDF</option><option value="docx">Word</option></select></div></div>`;foot=close+`<button class="btn pri" data-act="genDoc" id="${id('generate-doc')}">Generate</button>`}
+ if(drawer==='print'||drawer.startsWith('doc')){cls='mid';const t=tot(q),d=drawer.startsWith('doc')?q.docs[+drawer.slice(3)]:null;title=d?d.name:'Print Preview';body=`<p class="muted">${d?d.template+' · '+d.lang:'Printer friendly view'}</p><h2 style="font-size:20px">${esc(q.prop.name||q.name)}</h2><p>${esc(q.account)} · ${q.no}<br>Contract ${showD(q.det.start)} to ${showD(q.det.end)}</p><table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Net</th></tr></thead><tbody>${q.lines.map(l=>`<tr><td>${esc(l.name)}</td><td class="num">${l.qty}</td><td class="num">${money(lp(l).net,q.currency)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td class="num"><b>${money(t.net,q.currency)}</b></td></tr></tbody></table>`;foot=`<button class="btn" data-act="close">Close</button>`}
+ if(drawer==='summary'){title='Quote Summary';body=`<p id="${id('summary-text')}">${esc(summaryText(q))}</p>`;foot=`<button class="btn" data-act="close">Close</button>`}
+ if(drawer==='account'){title='Account Details';body=`<div class="form" style="grid-template-columns:1fr">${[['Customer Company',q.account],['Account Credit Rating',q.opp.credit],['Open Quotes',S.quotes.filter(x=>x.account===q.account&&x.status!=='Ordered').length],['Orders',S.quotes.filter(x=>x.account===q.account&&x.status==='Ordered').length],['Region',q.region]].map(([k,v])=>`<div class="vf"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>`;foot=`<button class="btn" data-act="close">Close</button>`}
+ return `<div class="scrim" data-act="close"></div><aside class="drawer ${cls}" role="dialog" aria-label="${esc(title)}" id="${id('drawer-'+drawer.replace(/\d+$/,''))}"><header><h2>${esc(title)}</h2><button class="btn hb" data-act="close" aria-label="Close">${svg('x')}</button></header><div class="body">${body}</div><footer>${foot}</footer></aside>`;
+}
+function summaryText(q){const t=tot(q);if(!q.lines.length)return 'This quote has no products yet.';const rs=reasons(q);return `${q.account} quote ${q.no} has ${q.lines.length} line${q.lines.length>1?'s':''} (${q.lines.map(l=>l.qty+' × '+l.name).join(', ')}). List ${money(t.list,q.currency)}, net ${money(t.net,q.currency)}, total discount ${t.disc.toFixed(2)}%. Price score ${t.score} of 5 and win probability ${t.win.toFixed(1)}% against an optimal discount of ${t.opt}% for the ${q.region} region. ${rs.length?'Approval needed: '+rs.map(r=>r.reason).join('; ')+'.':'No approval needed.'} Approval status: ${q.appr==='None'?'not submitted':q.appr}.`}
+function render(){
+ if(!S.user)view='login';
+ icons();
+ app.innerHTML=view==='login'?vLogin():view==='quote'?vQuote():view==='config'?vConfig():vList();
+ dr.innerHTML=vDrawer();
+}
+function addHist(q,label,badge,comment){q.hist.push({rev:q.rev,label,badge,at:new Date().toLocaleString(),by:USERS[S.user].name,comment:comment||''})}
+function act(a,arg,el){
+ const q=find(cur);
+ if(a==='toastX'){tst.innerHTML='';return}
+ if(a==='umenu'){umenu=!umenu;icons();return}
+ if(a==='logout'){S.user=null;umenu=false;save();go('login');return}
+ if(a==='home'){listMode='quotes';chips=[];go('list');return}
+ if(a==='approvals'){listMode='approvals';chips=[{f:'record',label:'Record Set Equals',v:'My Approval Pending'}];groupBy='None';go('list');return}
+ if(a==='settings'||a==='favs'){toast(a==='settings'?'Settings are not available in the sandbox.':'No favorites yet.');return}
+ if(a==='close'){drawer=null;dtab='';pSel.clear();if(q)q.pick=null;render();return}
+ if(a==='menu'){menu=menu===arg?null:arg;render();return}
+ if(a==='drawer'){drawer=arg;dtab='';menu=null;if(arg==='add'){pSel.clear();pQ='';pTab='all'}render();return}
+ if(a==='sort'){if(sortK===arg)sortD=-sortD;else{sortK=arg;sortD=1}render();return}
+ if(a==='unchip'){if(chips[+arg].f==='record')listMode='quotes';chips.splice(+arg,1);render();return}
+ if(a==='collapse'){collapsed[arg]=!collapsed[arg];render();return}
+ if(a==='doSaveSearch'){const n=$('search-name').value.trim()||'Saved search';S.searches.push({name:n,chips:chips.slice(),groupBy});save();drawer=null;toast('Search "'+n+'" saved.');render();return}
+ if(a==='applySearch'){const s=S.searches[+arg];chips=s.chips.slice();groupBy=s.groupBy;drawer=null;render();return}
+ if(a==='delSearch'){S.searches.splice(+arg,1);save();render();return}
+ if(a==='saveDefault'){S.defSearch=$('user-default').value;save();drawer=null;toast('Default saved search updated.');render();return}
+ if(a==='copyCsv'){try{navigator.clipboard.writeText($('export-csv').textContent).then(()=>toast('CSV copied.'),()=>toast('Copy blocked: select the text and copy it.'))}catch(e){toast('Copy blocked: select the text and copy it.')}return}
+ if(a==='new'){const no='CPQ-'+(++S.seq);const nq=blank(no,ACCOUNTS[0],S.user);nq.name=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'});S.quotes.push(nq);cur=no;log(nq,'Quote created');save();setSaved();tab='pp';sel.clear();lineQ='';ask='';go('quote',no);toast('Quote '+no+' created.');return}
+ if(a==='copy'){const src=find(arg),no='CPQ-'+(++S.seq),c=JSON.parse(JSON.stringify(src));Object.assign(c,{no,name:src.name+' (copy)',status:'Created',appr:'None',rev:0,steps:[],hist:[],docs:[],orderNo:'',log:[],comments:[],created:iso(new Date())});S.quotes.push(c);log(c,'Copied from '+src.no);save();menu=null;toast('Copied to '+no+'.');render();return}
+ if(a==='printList'){cur=arg;view='quote';tab='pp';drawer='print';menu=null;render();return}
+ if(!q)return;
+ if(a==='tab'){tab=arg;drawer=null;menu=null;render();return}
+ if(a==='docSec'){docSec=arg;render();return}
+ if(a==='dtab'){dtab=arg;render();return}
+ if(a==='pTab'){pTab=arg;render();return}
+ if(a==='chart'){chartOpen[arg]=!chartOpen[arg];render();return}
+ if(a==='colsToast'){drawer=null;toast('Column settings are fixed in the sandbox.');return}
+ if(a==='browse'){cfg={ln:null,proc:'std',mem:'m32',sto:'s1',qty:1};go('config');return}
+ if(a==='addSelected'){const picks=[...pSel].map(s=>CATALOG.find(c=>c.sku===s));const model=picks.find(p=>p.type==='Model');picks.filter(p=>p.type==='Part').forEach(p=>q.lines.push({ln:++q.lnSeq,type:'Part',sku:p.sku,name:p.name,desc:p.desc,family:p.family,unit:p.price,qty:1,adj:0,adjType:'Percent Off',cfg:null}));
+  const parts=picks.filter(p=>p.type==='Part').length;if(parts){log(q,parts+' product'+(parts>1?'s':'')+' added');save();setSaved()}pSel.clear();drawer=null;
+  if(model){cfg={ln:null,proc:'std',mem:'m32',sto:'s1',qty:1};go('config');if(parts)toast('Product added successfully.');return}
+  toast('Product added successfully.');render();return}
+ if(a==='reconfig'){const l=q.lines.find(x=>x.ln===+arg);cfg={ln:l.ln,...l.cfg,qty:l.qty};go('config');return}
+ if(a==='cancelConfig'){cfg=null;go('quote');return}
+ if(a==='saveConfig'){const c={proc:cfg.proc,mem:cfg.mem,sto:cfg.sto};if(cfg.ln){const l=q.lines.find(x=>x.ln===cfg.ln);l.cfg=c;l.unit=cfgPrice(c);l.qty=cfg.qty;log(q,'Line '+l.ln+' reconfigured')}else{const m=CATALOG[0];q.lines.push({ln:++q.lnSeq,type:'Model',sku:m.sku,name:m.name,desc:m.desc,family:m.family,unit:cfgPrice(c),qty:cfg.qty,adj:0,adjType:'Percent Off',cfg:c});log(q,'Server Bundle configured, quantity '+cfg.qty)}
+  cfg=null;save();setSaved();go('quote');toast('Product added successfully.');return}
+ if(a==='lineOpen'){lineLn=+arg;drawer='line';dtab='';menu=null;render();return}
+ if(a==='lineNav'){const i=q.lines.findIndex(l=>l.ln===lineLn);lineLn=q.lines[i+(+arg)].ln;render();return}
+ if(a==='dupLine'){const l=q.lines.find(x=>x.ln===+arg);q.lines.push({...JSON.parse(JSON.stringify(l)),ln:++q.lnSeq});log(q,'Line '+arg+' duplicated');save();menu=null;render();return}
+ if(a==='delLine'){q.lines=q.lines.filter(l=>l.ln!==+arg);log(q,'Line '+arg+' deleted');save();menu=null;toast('Line deleted.');render();return}
+ if(a==='bulkDel'){const ids=[...sel].filter(s=>s[0]==='L').map(s=>+s.slice(1));q.lines=q.lines.filter(l=>!ids.includes(l.ln));ids.forEach(i=>sel.delete('L'+i));log(q,ids.length+' lines deleted');save();menu=null;render();return}
+ if(a==='clearAdj'){q.lines.forEach(l=>{l.adj=0;l.adjType='Percent Off'});log(q,'Adjustments reset');save();menu=null;render();return}
+ if(a==='globalDisc'){const v=parseFloat($('global-discount').value);if(!(v>=0&&v<=100)){toast('Enter a global discount between 0 and 100.');return}q.lines.forEach(l=>{l.adj=v;l.adjType='Percent Off'});log(q,'Global discount '+v+'% applied');save();setSaved();toast('Global discount applied.');render();return}
+ if(a==='save'||a==='saveDocs'){log(q,'Saved');save();setSaved();toast('Saved successfully.');render();return}
+ if(a==='refresh'){toast('Quote refreshed.');render();return}
+ if(a==='summary'){drawer='summary';menu=null;render();return}
+ if(a==='accountDetails'){drawer='account';menu=null;render();return}
+ if(a==='updateSales'){log(q,'Sales system updated');save();menu=null;toast('Action Update Sales completed.');render();return}
+ if(a==='returnSales'){q.appr='None';q.det.expiry='';addHist(q,'Returned to Sales','Completed');log(q,'Returned to sales');save();menu=null;toast('Action Return to Sales completed.');render();return}
+ if(a==='cancelApprovals'){q.appr='None';q.steps=[];addHist(q,'Approvals cancelled','Completed');log(q,'Approvals cancelled');save();menu=null;toast('Action Cancel Approvals completed.');render();return}
+ if(a==='submit'||a==='primaryAction'){menu=null;const rs=reasons(q);if(!rs.length){q.rev++;q.appr='Approved';q.det.expiry=iso(d0(90));addHist(q,'Submit','Approved','No approval needed');log(q,'Submitted, approved automatically');save();setSaved();toast('No approval needed. Quote approved.');render();return}drawer='request';render();return}
+ if(a==='doSubmit'){const rs=reasons(q),c=$('approval-comment').value.trim();q.rev++;q.appr='Awaiting';q.steps=rs.map(r=>({...r,action:r.level===1?'Pending':'Waiting'}));addHist(q,'Submit','Submitted',c);rs.forEach(r=>addHist(q,r.reason+' · '+USERS[r.role].name,'Awaiting Approval'));log(q,'Approval requested');save();setSaved();drawer=null;toast('Action Request Approval completed.');render();return}
+ if(a==='stepPick'){q.pick=arg;render();return}
+ if(a==='stepCancel'){q.pick=null;render();return}
+ if(a==='stepDo'){const [i,what]=q.pick.split(':'),s=q.steps[+i],c=$('step-comment').value.trim();q.pick=null;
+  if(what==='Reject'){s.action='Rejected';q.appr='Rejected';q.steps.forEach(x=>{if(x.action!=='Approved'&&x!==s)x.action='Skipped'});addHist(q,s.reason,'Rejected',c);log(q,'Rejected: '+s.reason);toast('Action Reject completed.')}
+  else{s.action='Approved';addHist(q,s.reason,'Approved',c);log(q,'Approved: '+s.reason);
+   if(!q.steps.some(x=>x.action==='Pending')){const nx=q.steps.filter(x=>x.action==='Waiting');if(nx.length)nx.forEach(x=>x.action='Pending');else{q.appr='Approved';q.det.expiry=iso(d0(90));addHist(q,'Submit','Completed')}}
+   toast('Action Approve completed.')}
+  save();setSaved();render();return}
+ if(a==='order'){q.status='Ordered';q.orderNo='SO-'+(++S.orderSeq);log(q,'Order '+q.orderNo+' created');save();setSaved();menu=null;toast('Order '+q.orderNo+' created.');render();return}
+ if(a==='saveDetails'){const g=k=>$('det-'+k).value;q.name=g('name')||q.name;q.account=g('account');q.currency=g('currency');q.priceBook=g('priceBook');q.det.start=g('start');q.det.end=g('end');q.det.terms=g('terms');q.det.ship=g('ship');log(q,'Details saved');save();setSaved();toast('Saved successfully.');render();return}
+ if(a==='saveOpp'){document.querySelectorAll('[data-opp]').forEach(e=>q.opp[e.dataset.opp]=e.value);log(q,'Opportunity details saved');save();drawer=null;toast('Saved successfully.');render();return}
+ if(a==='genDoc'){const tp=$('doc-template').value,lang=$('doc-language').value,fmt=$('doc-format').value,code={English:'EN',Spanish:'ES',French:'FR'}[lang];q.docs.push({name:tp.replace(/ /g,'')+'_'+q.no+'_'+code+'.'+fmt,template:tp,lang,status:'Generated',to:'',at:new Date().toLocaleString()});log(q,tp+' generated ('+lang+')');save();drawer=null;tab='docs';docSec='Proposal';toast(tp+' generated.');render();return}
+ if(a==='preview'){drawer='doc'+arg;render();return}
+ if(a==='delDoc'){q.docs.splice(+arg,1);save();render();return}
+ if(a==='sendEmail'){const to=$('email-to').value.trim();if(!/^\S+@\S+\.\S+$/.test(to)){toast('Enter a valid To address.');return}if(q.docs.length){q.docs[q.docs.length-1].status='Sent';q.docs[q.docs.length-1].to=to}log(q,'Email sent to '+to+' (simulated)');save();drawer=null;toast('Email sent (simulated).');render();return}
+ if(a==='comment'){const t=$('comment-input').value.trim();if(!t)return;q.comments.unshift({by:USERS[S.user].name,at:new Date().toLocaleString(),text:t});save();render();return}
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-act],[data-open]');
+ if(!t){if(menu!==null||umenu){menu=null;umenu=false;render()}return}
+ if(t.dataset.open){e.preventDefault();sel.clear();tab='pp';ask='';lineQ='';go('quote',t.dataset.open);return}
+ if(t.matches('label,input'))return;
+ e.preventDefault();act(t.dataset.act,t.dataset.arg,t);
+});
+document.addEventListener('change',e=>{
+ const t=e.target,q=find(cur);
+ if(t.dataset.sel){t.checked?sel.add(t.dataset.sel):sel.delete(t.dataset.sel);render();return}
+ if(t.dataset.lsel){t.checked?sel.add('L'+t.dataset.lsel):sel.delete('L'+t.dataset.lsel);render();return}
+ if(t.dataset.psel){t.checked?pSel.add(t.dataset.psel):pSel.delete(t.dataset.psel);render();return}
+ if(t.dataset.col){S.cols[t.dataset.col]=t.checked;save();render();return}
+ if(t.id===id('group-by')){groupBy=t.value;collapsed={};render();return}
+ if(view==='config'&&t.type==='radio'){cfg[t.name]=t.value;render();return}
+ if(view==='config'&&t.id===id('cfg-qty')){cfg.qty=parseInt(t.value,10)||0;render();return}
+ if(!q)return;
+ if(t.id===id('region')){q.region=t.value;save();render();return}
+ if(t.dataset.ln){const l=q.lines.find(x=>x.ln===+t.dataset.ln),f=t.dataset.f;
+  if(f==='adjType')l.adjType=t.value;else{const v=parseFloat(t.value);if(f==='qty'){if(!(v>=1&&v<=999)){toast('Quantity must be between 1 and 999.');render();return}l.qty=Math.round(v)}else{if(!(v>=0)||(l.adjType==='Percent Off'&&v>100)){toast('Enter a valid adjustment.');render();return}l.adj=v}}
+  log(q,'Line '+l.ln+' '+f+' set to '+t.value);save();setSaved();render();return}
+ if(t.dataset.contract){q.contract=t.value;log(q,'Contract option: '+t.value);save();render();return}
+ if(t.dataset.file){q.contractFile=t.files[0]?t.files[0].name:'';log(q,'Customer contract attached');save();render();return}
+ if(t.dataset.prop){q.prop[t.dataset.prop]=t.value;save();return}
+ if(t.dataset.sow){q.sow[t.dataset.sow]=t.value;save();return}
+});
+document.addEventListener('input',e=>{
+ const t=e.target,keep=()=>{const el=document.getElementById(t.id);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(x){}}};
+ if(t.id===id('line-filter')){lineQ=t.value;render();keep()}
+ if(t.id===id('product-search')){pQ=t.value;render();keep()}
+});
+document.addEventListener('keydown',e=>{
+ const t=e.target;
+ if(e.key==='Enter'&&t.id===id('quote-search')){e.preventDefault();const v=t.value.trim();if(v){const m=v.match(/^status:\s*(.+)$/i);chips.push(m?{f:'status',label:'Status Equals',v:m[1].replace(/^\w/,c=>c.toUpperCase())}:{f:'kw',label:'Keyword',v});render();$('quote-search').focus()}return}
+ if(e.key==='Escape'&&(drawer||menu!==null)){drawer=null;menu=null;render()}
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.dataset.form==='ask'){ask=summaryText(find(cur));render();return}
+ const u=$('username').value.trim(),p=$('password').value;
+ if(USERS[u]&&p==='demo'){S.user=u;save();if(u==='rep_user'){listMode='quotes';const ds=S.searches.find(s=>s.name===S.defSearch);chips=ds?ds.chips.slice():[];groupBy=ds?ds.groupBy:'None';go('list')}else act('approvals')}
+ else document.getElementById('login-error').innerHTML='<div class="msg err">Invalid username or password.</div>';
+});
+const ver=document.getElementById('ui-ver');
+ver.value=S.ui;
+ver.addEventListener('change',()=>{S.ui=ver.value;save();render()});
+document.getElementById('reset-data').addEventListener('click',()=>{const u=S.user,ui=S.ui;S=seed();S.user=u;S.ui=ui;save();cur=null;chips=[];groupBy='None';go('list')});
+render();
+}
+</script>
+</body>
+</html>
